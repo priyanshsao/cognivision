@@ -1,6 +1,8 @@
 import asyncio
 import logging
 import argparse
+import cv2
+import numpy as np
 
 from inference import adapters
 from inference import database
@@ -88,19 +90,31 @@ async def read(db: database.Redis, registry: adapters.Registry) -> None:
                 log.warning("no image found for result with id: %s, dropping request.", id)
                 continue
 
+            # convert into opencv format.
+            inferencing_img_frame = cv2.imdecode(np.frombuffer(inferencing_img, dtype=np.uint8), cv2.IMREAD_COLOR)
+            if inferencing_img_frame is None:
+                    log.warning("no image to decode, dropping request.")
+                    continue
+            
+            height, width  = inferencing_img_frame.shape[:2]
+
             log.debug("fetched image with size %d bytes from store.", len(inferencing_img))
 
             inference_result = types.InferenceResult()
             inference = types.Inference()
             detections = types.Detections()
 
-            r = await registry.detect("yolo26n.pt", inferencing_img)
+            r = await registry.detect("yolo26n.pt", inferencing_img_frame)
 
             detections.object.extend(r)
 
+            out = registry.plot("yolo26n.pt", inferencing_img_frame, r)
+
             # Todo: implement this using opencv
             # for now leaving this empty 
-            inference.img = b""
+            inference.img = out
+            inference.img_height = height
+            inference.img_width = width
             
             inference.detections.CopyFrom(detections)
 

@@ -24,17 +24,33 @@ class ObjectDetectionModel(define.InferenceModel[list[types.ObjectDetectionData]
     def is_loaded(self) -> bool:
         return self._engine is not None
 
-    async def detect(self, img: bytes) -> list[types.ObjectDetectionData]:
+    def draw_boxes(self, frame: any, detections: list[types.ObjectDetectionData]) -> bytes:
+            """Draw labelled bounding boxes on the image and return it as JPEG bytes."""
+    
+            color = (0, 255, 0)  # OpenCV uses BGR
+            font, scale = cv2.FONT_HERSHEY_SIMPLEX, 0.6
+    
+            for det in detections:
+                x1, y1, x2, y2 = det.bbox
+                cv2.rectangle(frame, (x1, y1), (x2, y2), color, 2)
+    
+                # filled label background, kept inside the image for boxes at the top edge
+                (w, h), baseline = cv2.getTextSize(det.label, font, scale, 1)
+                top = max(y1 - h - baseline, 0)
+                cv2.rectangle(frame, (x1, top), (x1 + w, top + h + baseline), color, cv2.FILLED)
+                cv2.putText(frame, det.label, (x1, top + h), font, scale, (0, 0, 0), 1, cv2.LINE_AA)
+    
+            ok, encoded = cv2.imencode(".jpg", frame)
+            if not ok:
+                raise ValueError("unable to encode annotated image")
+    
+            return encoded.tobytes()
+
+    async def detect(self, frame: any) -> list[types.ObjectDetectionData]: # Todo: need to update the image data type.
 
         # check model is loaded before running
         if self._engine is None:
             raise RuntimeError(f"unable to detect model not loaded: {self.name}")
-
-        # convert image bytes to opencv format
-        buf = np.frombuffer(img, dtype=np.uint8)
-        frame = cv2.imdecode(buf, cv2.IMREAD_COLOR)
-        if frame is None:
-            raise ValueError("unable to decode image bytes")
 
         results = self._engine(frame, verbose=False)
 

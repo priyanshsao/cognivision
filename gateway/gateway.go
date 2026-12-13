@@ -2,6 +2,7 @@ package gateway
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"sync"
 	"time"
@@ -117,8 +118,10 @@ func (gw *Gateway) readResults(ctx context.Context) {
 		}
 
 		detections := r.GetInference().GetDetections().String()
+		imgSize := fmt.Sprintf("%d x %d", r.GetInference().GetImgHeight(), r.GetInference().GetImgWidth())
 		prompt := r.GetPrompt()
-		reply, err := gw.interpreter.Interpret(ctx, detections, prompt)
+
+		reply, err := gw.interpreter.Interpret(ctx, detections, prompt, imgSize)
 		if err != nil {
 			logrus.Debugf("unable to interpret reply: %v", err)
 		}

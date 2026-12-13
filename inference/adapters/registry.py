@@ -25,7 +25,7 @@ class Registry:
 
     async def detect(
         self, model_name: define.AvailableModels, img: bytes
-    ) -> types.Result:
+    ) -> types.Detections:
         model = self.models.get(model_name)
 
         if model is None:
@@ -33,5 +33,13 @@ class Registry:
 
         return await model.detect(img)
 
+    def plot(self, model_name: define.AvailableModels, img: bytes, detections: any) -> bytes:
+        model = self.models.get(model_name)
+        
+        if model is None:
+            raise KeyError(f"'{model_name}' is not registered")
+        
+        return model.draw_boxes(img, detections)
+    
     def available_models(self) -> list[str]:
         return list(self.models.keys())
